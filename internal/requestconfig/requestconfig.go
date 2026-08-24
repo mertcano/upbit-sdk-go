@@ -193,7 +193,21 @@ func applyMiddleware(middleware middleware, next middlewareNext) middlewareNext 
 	}
 }
 
+func isRetryableMethod(method string) bool {
+	switch method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions, http.MethodPut, http.MethodDelete:
+		return true
+	default:
+		return false
+	}
+}
+
 func shouldRetry(req *http.Request, res *http.Response) bool {
+	// Do not automatically replay methods whose side effects cannot be assumed to be idempotent.
+	if !isRetryableMethod(req.Method) {
+		return false
+	}
+
 	// If there is no way to recover the Body, then we shouldn't retry.
 	if req.Body != nil && req.GetBody == nil {
 		return false

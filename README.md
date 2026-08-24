@@ -374,7 +374,9 @@ which can be used to wrap any `io.Reader` with the appropriate file name and con
 ### Retries
 
 Certain errors will be automatically retried 2 times by default, with a short exponential backoff.
-We retry by default all connection errors, 408 Request Timeout, 409 Conflict, 429 Rate Limit,
+For safety, automatic retries are limited to idempotent HTTP methods (`GET`, `HEAD`, `OPTIONS`, `PUT`, and `DELETE`).
+Non-idempotent methods such as `POST` and `PATCH` are never replayed automatically, because a response or connection failure can occur after the server has already applied the side effect.
+We retry eligible methods by default on connection errors, 408 Request Timeout, 409 Conflict, 429 Rate Limit,
 and >=500 Internal errors.
 
 You can use the `WithMaxRetries` option to configure or disable this:

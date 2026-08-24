@@ -52,3 +52,38 @@ func TestDefaultClientHeaders(t *testing.T) {
 		t.Error("X-Upbit-Runtime-Version header is missing")
 	}
 }
+
+func TestRetriesOnlyIdempotentMethods(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		method       string
+		expectedHits int
+	}{
+		{method: http.MethodGet, expectedHits: 3},
+		{method: http.MethodPost, expectedHits: 1},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.method, func(t *testing.T) {
+			t.Parallel()
+
+			hits := 0
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				hits++
+				w.WriteHeader(http.StatusInternalServerError)
+			}))
+			defer server.Close()
+
+			client := upbit.NewClient(
+				option.WithBaseURL(server.URL),
+				option.WithMaxRetries(2),
+			)
+			_ = client.Execute(t.Context(), tc.method, "retry", nil, nil)
+
+			if hits != tc.expectedHits {
+				t.Fatalf("request count = %d, want %d", hits, tc.expectedHits)
+			}
+		})
+	}
+}
